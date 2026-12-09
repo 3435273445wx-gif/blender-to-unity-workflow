@@ -1401,16 +1401,16 @@ def build_lighting_and_cameras(desk_bulb_pos, desk_shade_dir, mushroom_pos, floo
     aim_object_at(cam_main, target)
     link_obj(cam_main, col)
 
-    # 11.10 特写摄像机：透视近景完整框住书桌、台灯、机械键盘、鼠标、屏幕与咖啡杯
+    # 11.10 特写摄像机：1:1 构图完整框住书桌、台灯、机械键盘、鼠标、屏幕与咖啡杯
     cam2_data = bpy.data.cameras.new("Cam_Desk_Closeup_Data")
     cam2_data.type = 'PERSP'
-    cam2_data.lens = 42.0
+    cam2_data.lens = 35.0
     cam2_data.dof.use_dof = True
-    cam2_data.dof.focus_distance = 1.62
+    cam2_data.dof.focus_distance = 1.66
     cam2_data.dof.aperture_fstop = 4.5
     cam_close = bpy.data.objects.new("Cam_Desk_Closeup", cam2_data)
-    cam_close.location = Vector((2.66, 1.66, 1.44))
-    aim_object_at(cam_close, Vector((1.62, 2.95, 0.96)))
+    cam_close.location = Vector((2.68, 1.56, 1.48))
+    aim_object_at(cam_close, Vector((1.62, 2.94, 0.94)))
     link_obj(cam_close, col)
 
     bpy.context.scene.camera = cam_main
@@ -1510,11 +1510,11 @@ def main():
     bpy.ops.render.render(write_still=True)
     print("RENDERED_MAIN:", RENDER_MAIN_PATH)
 
-    # 渲染 2: 书桌近景特写 (1280 x 960)
+    # 渲染 2: 书桌近景特写（1:1 统一比例 1440 x 1440，方便与主图并排展示）
     scene.camera = cam_close
-    scene.render.resolution_x = 1280
-    scene.render.resolution_y = 960
-    scene.cycles.samples = 128
+    scene.render.resolution_x = 1440
+    scene.render.resolution_y = 1440
+    scene.cycles.samples = 144
     scene.render.filepath = RENDER_CLOSEUP_PATH
     bpy.ops.render.render(write_still=True)
     print("RENDERED_CLOSEUP:", RENDER_CLOSEUP_PATH)
