@@ -97,8 +97,18 @@ python skill/blender-to-unity/scripts/run_pipeline.py \
 ```
 Switch back to Unity Editor and run **`Tools → Blender Workflow → Rebuild Prefabs From Models`** to generate collider-ready Prefabs.
 
-### 4. Install as an AI Agent Skill
-Copy `skill/blender-to-unity/` into your global skills folder (e.g., `~/.gemini/config/skills/blender-to-unity/`) or your project's `.agents/skills/blender-to-unity/`.
+### 4. One-Click Install as an AI Agent Skill
+Run the cross-platform installer at the repo root (supports Antigravity, Claude Code, Cursor, Codex, or project-scoped `.agents/skills/`):
+```bash
+# Install to Antigravity global skills and run environment diagnostics
+python install.py --doctor
+
+# Or install into all detected AI Agent skill folders on your machine
+python install.py --target all
+
+# Or install as a team-shared Skill inside a Unity project
+python install.py --project path/to/YourUnityProject
+```
 
 ---
 

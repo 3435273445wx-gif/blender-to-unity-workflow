@@ -72,6 +72,7 @@ blender-to-unity-workflow/
 ├── README.md                                          # 简体中文文档
 ├── README_EN.md                                       # English documentation
 ├── LICENSE                                            # MIT License
+├── install.py                                         # 一键安装 Skill 脚本 (Antigravity/Claude/Cursor/Codex)
 ├── .gitignore
 ├── pipeline.config.example.json                       # 可选多版本配置文件模板
 ├── docs/                                              # 示例渲染图与分享封面
@@ -129,8 +130,18 @@ python skill/blender-to-unity/scripts/run_pipeline.py \
 ```
 切回 Unity Editor 后，点击顶部菜单 **`Tools → Blender Workflow → Rebuild Prefabs From Models`** 即可批量生成带碰撞体的 Prefab。
 
-### 4. 作为 AI Agent Skill 安装
-将 `skill/blender-to-unity/` 复制到全局技能目录（例如 `~/.gemini/config/skills/blender-to-unity/`）或项目根目录的 `.agents/skills/blender-to-unity/`，即可在后续游戏开发对话中自动生效。
+### 4. 一键安装为 AI Agent Skill
+直接运行根目录的一键安装脚本（自动支持 Antigravity、Claude Code、Cursor、Codex 或项目级 `.agents/skills/`）：
+```bash
+# 默认安装到 Antigravity 全局技能目录，并顺手运行环境自检
+python install.py --doctor
+
+# 或自动安装到本机已有的全部 AI Agent 平台
+python install.py --target all
+
+# 或安装为单个 Unity 项目的团队共享 Skill
+python install.py --project path/to/YourUnityProject
+```
 
 ---
 
