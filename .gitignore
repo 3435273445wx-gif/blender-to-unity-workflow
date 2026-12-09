@@ -1,0 +1,28 @@
+# Blender 备份与临时文件
+*.blend1
+*.blend2
+*.tmp
+
+# Python 缓存
+__pycache__/
+*.py[cod]
+
+# 示例生成产物（避免误提交大体积临时构建文件）
+examples/*/output/
+examples/*/unity_export/
+
+# Unity 工程临时目录
+/[Ll]ibrary/
+/[Tt]emp/
+/[Oo]bj/
+/[Bb]uild/
+/[Bb]uilds/
+/[Ll]ogs/
+/[Uu]ser[Ss]ettings/
+*.log
+
+# 操作系统与编辑器杂项
+.DS_Store
+Thumbs.db
+.vscode/
+.idea/
