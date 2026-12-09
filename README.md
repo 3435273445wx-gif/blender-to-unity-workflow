@@ -1,13 +1,13 @@
 # Blender-to-Unity AI Game Asset Workflow
 
-一套面向独立游戏开发与 AI Agent 协作的 **Blender → Unity 自动化 3D 资产生产工作流**。  
-通过 Python (`bpy`) 后台程序化建模、Cycles GPU 快速预览、游戏化质检导出（FBX/GLB）以及 Unity 自动化导入与 Prefab 装配，将原本割裂的建模与引擎集成过程串成一条可复用的流水线。
+一套面向独立游戏开发与 AI Agent 协作的 **全版本通用 Blender → Unity 自动化 3D 资产生产工作流**。  
+支持 **Windows / macOS / Linux**，兼容 **Blender 3.6 / 4.x / 5.x** 与 **Unity 2021.3 / 2022.3 / Unity 6（Built-in / URP / HDRP）**，将后台程序化建模、GPU/CPU 预览、FBX/GLB 质检导出和 Unity 自动导入装配串成一条零硬编码的可复用流水线。
 
 ---
 
 ## 预览效果（内置完整示例：Isometric 温馨书房）
 
-> 以下场景完全由 [examples/isometric_study_room/build_study_room.py](./examples/isometric_study_room/build_study_room.py) 通过 Blender Python 后台脚本生成，并使用 Cycles OPTIX 渲染，随后经由本工作流一键拆分为 7 个 Unity 模块 FBX。
+> 以下场景完全由 [examples/isometric_study_room/build_study_room.py](./examples/isometric_study_room/build_study_room.py) 通过 Blender Python 后台脚本生成（已兼容 Blender 3.6/4.x/5.x 与多厂商 GPU/CPU），随后经由本工作流一键拆分为 7 个 Unity 模块 FBX。
 
 | Isometric 等距主视图 | 书桌与外设局部特写 |
 | :---: | :---: |
@@ -19,22 +19,23 @@
 
 ```mermaid
 flowchart LR
-    A["1. Blender 后台建模\n(bpy 脚本 · 米制比例 · Collection 分层)"] --> B["2. 自动导出与质检\n(Y-Up 修正 · 贴图解包 · 程序化配色同步)"]
-    B --> C["3. Unity 自动导入\n(AssetPostprocessor · _COL 碰撞体识别)"]
-    C --> D["4. Prefab 装配与玩法开发\n(一键 Rebuild Prefabs · Batchmode 校验)"]
+    A["0. 环境自检与配置\n(--doctor / pipeline.config.json)"] --> B["1. Blender 后台建模\n(bpy 脚本 · 3.6/4.x/5.x 兼容)"]
+    B --> C["2. 自动化质检导出\n(FBX/GLB · Y-Up · 贴图与配色同步)"]
+    C --> D["3. Unity 自动导入\n(2021/2022/6 · Built-in/URP/HDRP)"]
+    D --> E["4. Prefab 装配与校验\n(一键 Rebuild / Batchmode / unity-cli)"]
 ```
 
-## 核心特性
+## 全版本与跨平台兼容能力
 
-- **开箱即用的 AI Agent Skill**：`skill/blender-to-unity/` 目录遵循标准 `SKILL.md` 规范，可直接安装到支持 Skill 的 AI 编码助手（如 Antigravity）中自动触发。
-- **解决 Blender → Unity 常见痛点**：
-  - **坐标系与旋转归零**：自动以 `axis_forward='-Z', axis_up='Y'` 并烘焙空间变换，导入 Unity 后 Transform 保持干净的 `(0,0,0)` 与 `(1,1,1)`。
-  - **防止程序化材质变白模**：自动将无法被 FBX 识别的程序化节点（如 `ColorRamp` 木纹/布艺）代表色写回 `Principled BSDF Base Color`，同时保留真实图像纹理并解包到 `Textures/`。
-  - **按模块拆分导出**：支持 `single`（单资产）或 `collections`（按顶层 Collection 拆分为多个独立 FBX，自动跳过灯光与摄像机集合）。
-  - **结构化质检报告**：每次导出自动输出 `asset_report.json`，包含模块体积、网格数、三角面预算预警、包围盒尺寸（米）与负缩放检查。
-- **Unity 双轨兼容**：
-  - 兼容 **Unity 2022.3 LTS**（通过 `AssetPostprocessor` + 顶部菜单 `Tools → Blender Workflow → Rebuild Prefabs From Models` + `-batchmode` 无头校验）。
-  - 预留 **Unity 6.0+** 升级策略（可无缝结合 `unity-cli` / `com.unity.pipeline` 实现实时 Play Mode 闭环）。
+| 维度 | 支持范围 | 核心适配机制 |
+| :--- | :--- | :--- |
+| **操作系统** | Windows / macOS / Linux | 纯标准库跨平台入口 `run_pipeline.py`（另保留 Windows `run_pipeline.ps1`） |
+| **Blender 版本** | 3.6 LTS / 4.x / 5.x（含中英文界面） | 节点按 `type` 查找、BSDF 端口别名映射、导出器参数动态过滤、`OPTIX/CUDA/METAL/HIP/ONEAPI/CPU` 自动回落 |
+| **Unity 版本** | 2021.3 LTS / 2022.3 LTS / Unity 6 (6000.x) | 预处理器宏兼容各版本 API；Unity 2021/2022 用 `AssetPostprocessor` + Batchmode，Unity 6 可叠加 `unity-cli` / `com.unity.pipeline` |
+| **渲染管线** | Built-in RP / URP / HDRP | 运行时自动识别当前管线并提供 `Tools → Blender Workflow → Diagnose Environment & Pipeline` 一键诊断 |
+| **导出格式** | `fbx` / `glb` / `both` | 既支持 Unity 原生 FBX，也支持 glTFast / WebGL / 跨引擎 GLB 工作流 |
+
+> 完整的版本搭配实操方法与排错手册见：[多版本搭配与兼容指南](./skill/blender-to-unity/references/compatibility_guide.md)。
 
 ---
 
@@ -45,18 +46,21 @@ blender-to-unity-workflow/
 ├── README.md
 ├── LICENSE
 ├── .gitignore
+├── pipeline.config.example.json                       # 可选多版本配置文件模板
 ├── docs/                                              # 示例渲染图
 │   ├── render_main.png
 │   └── render_closeup.png
 ├── skill/blender-to-unity/                            # 可直接复用的 Skill 与自动化工具
 │   ├── SKILL.md                                       # 工作流主规范 (SOP)
 │   ├── references/
+│   │   ├── compatibility_guide.md                     # 多版本搭配与跨平台兼容指南
 │   │   └── modeling_and_naming_standards.md           # 米制、Pivot、命名与面数预算规范
 │   ├── scripts/
-│   │   ├── blender_export_unity.py                    # 核心 Blender 导出与质检脚本
-│   │   └── run_pipeline.ps1                           # Windows 一键流水线脚本
+│   │   ├── run_pipeline.py                            # 跨平台总入口（支持 --doctor 与配置文件）
+│   │   ├── run_pipeline.ps1                           # Windows PowerShell 快捷入口
+│   │   └── blender_export_unity.py                    # 核心 Blender 导出与质检脚本
 │   └── resources/
-│       ├── UnityBlenderPostprocessor.cs               # Unity 自动导入与一键 Prefab 工具
+│       ├── UnityBlenderPostprocessor.cs               # Unity 自动导入、管线诊断与一键 Prefab 工具
 │       └── UnityBatchImportTool.cs                    # Unity Batchmode 同步入口
 └── examples/isometric_study_room/                     # 完整可运行建模示例
     ├── build_study_room.py                            # 温馨书房全流程建模渲染脚本
@@ -67,36 +71,38 @@ blender-to-unity-workflow/
 
 ## 快速开始
 
-### 1. 环境准备
-- **Blender 4.2+ / 5.2+ LTS**（建议配置到 `PATH` 或设置环境变量 `BLENDER_EXE`）
-- **Unity 2022.3 LTS 或 Unity 6+**（如需无头同步，可设置环境变量 `UNITY_EXE`）
-
-### 2. 运行示例：生成温馨书房场景
-```powershell
-blender --background --python .\examples\isometric_study_room\build_study_room.py
-```
-运行后会在 `examples/isometric_study_room/output/` 生成 `isometric_study_room.blend`、`render_main.png` 和 `render_closeup.png`。
-
-### 3. 一键导出为 Unity 模块资产（FBX + 贴图 + 质检报告）
-```powershell
-powershell -ExecutionPolicy Bypass -File .\skill\blender-to-unity\scripts\run_pipeline.ps1 `
-  -BlendFile .\examples\isometric_study_room\output\isometric_study_room.blend `
-  -OutputDir .\examples\isometric_study_room\unity_export `
-  -Mode collections
+### 1. 一键环境自检（推荐第一步）
+扫描本机已安装的所有 Blender / Unity 版本并给出适配建议：
+```bash
+python skill/blender-to-unity/scripts/run_pipeline.py --doctor
 ```
 
-若要直接导入你的 Unity 项目并自动安装 Editor 自动化脚本：
-```powershell
-powershell -ExecutionPolicy Bypass -File .\skill\blender-to-unity\scripts\run_pipeline.ps1 `
-  -BlendFile path\to\your_asset.blend `
-  -OutputDir path\to\YourUnityProject\Assets\Art\Models\YourAsset `
-  -UnityProjectPath path\to\YourUnityProject `
-  -InstallUnityEditorTools
+### 2. 指定任意版本搭配（3 种方式任选）
+- **自动发现（零配置）**：只要系统里装了 Blender / Unity，直接运行即可自动识别最新版本。
+- **配置文件（推荐多版本并存）**：复制 `pipeline.config.example.json` 为 `pipeline.config.json`，填入你要搭配的 `blender_exe` / `unity_exe` / `export_format`，然后运行：
+  ```bash
+  python skill/blender-to-unity/scripts/run_pipeline.py --config pipeline.config.json
+  ```
+- **环境变量或命令行覆盖**：设置 `BLENDER_EXE` / `UNITY_EXE`，或通过 `--blender-exe` / `--unity-exe` 临时切换版本。
+
+### 3. 运行示例并导出到 Unity
+```bash
+# 生成温馨书房 .blend 与渲染图（输出至 examples/isometric_study_room/output/）
+blender --background --python examples/isometric_study_room/build_study_room.py
+
+# 导出为 Unity 模块 FBX（也可改为 --format glb 或 --format both）
+python skill/blender-to-unity/scripts/run_pipeline.py \
+  --blend examples/isometric_study_room/output/isometric_study_room.blend \
+  --out path/to/YourUnityProject/Assets/Art/Models/StudyRoom \
+  --mode collections \
+  --format fbx \
+  --unity-project path/to/YourUnityProject \
+  --install-unity-tools
 ```
-安装完成后，切回 Unity Editor 即可自动应用导入设置，点击顶部菜单 **`Tools → Blender Workflow → Rebuild Prefabs From Models`** 批量生成带碰撞体的 Prefab。
+切回 Unity Editor 后，点击顶部菜单 **`Tools → Blender Workflow → Rebuild Prefabs From Models`** 即可批量生成带碰撞体的 Prefab。
 
 ### 4. 作为 AI Agent Skill 安装
-将 `skill/blender-to-unity/` 整个文件夹复制到全局技能目录（例如 `~/.gemini/config/skills/blender-to-unity/`）或项目根目录的 `.agents/skills/blender-to-unity/`，即可在后续游戏开发对话中自动生效。
+将 `skill/blender-to-unity/` 复制到全局技能目录（例如 `~/.gemini/config/skills/blender-to-unity/`）或项目根目录的 `.agents/skills/blender-to-unity/`，即可在后续游戏开发对话中自动生效。
 
 ---
 

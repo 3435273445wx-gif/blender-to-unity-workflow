@@ -1,15 +1,14 @@
 using System.IO;
 using UnityEditor;
 using UnityEngine;
+using UnityEngine.Rendering;
 
 namespace BlenderWorkflow
 {
     /// <summary>
-    /// 自动监听 Assets/Art/Models/ 目录下由 Blender 导出的 FBX/GLB 资产：
-    /// 1. 统一米制缩放、禁用 Blender 测试摄像机与灯光，开启光照贴图 UV 生成。
-    /// 2. 自动识别命名以 _COL 结尾的网格，转为不可见的 MeshCollider 碰撞代理。
-    /// 3. 提供菜单一键将模型批量装配为 Prefab（保存至 Assets/Prefabs/Generated/）。
-    /// 兼容 Unity 2022.3 LTS（Built-in & URP 双管线）。
+    /// 通用 Unity 自动导入与 Prefab 装配工具
+    /// 兼容范围: Unity 2021.3 LTS / 2022.3 LTS / Unity 6 (6000.x)
+    /// 兼容管线: Built-in RP / URP / HDRP（自动识别当前项目渲染管线）
     /// </summary>
     public class UnityBlenderPostprocessor : AssetPostprocessor
     {
@@ -33,11 +32,11 @@ namespace BlenderWorkflow
             importer.importCameras = false;
             importer.importLights = false;
             importer.importBlendShapes = false;
-            importer.generateSecondaryUV = true; // 便于 Unity 光照烘焙 (Lightmapping)
+            importer.generateSecondaryUV = true; // 支持光照贴图烘焙
             importer.materialImportMode = ModelImporterMaterialImportMode.ImportStandard;
             importer.materialLocation = ModelImporterMaterialLocation.InPrefab;
 
-            // 静态建筑类目录自动生成默认碰撞体
+            // 建筑与静态大型网格默认启用碰撞体
             if (assetPath.Contains("Architecture") || assetPath.Contains("SM_"))
             {
                 importer.addCollider = true;
@@ -48,7 +47,7 @@ namespace BlenderWorkflow
         {
             if (!IsManagedModel() || root == null) return;
 
-            // 遍历所有子网格，自动把 *_COL 命名对象转换为隐藏碰撞体
+            // 将命名以 _COL 结尾或 COL_ 开头的网格转为不可见的精确碰撞体
             var renderers = root.GetComponentsInChildren<MeshRenderer>(true);
             foreach (var r in renderers)
             {
@@ -64,12 +63,47 @@ namespace BlenderWorkflow
             }
         }
 
+        /// <summary>
+        /// 跨 Unity 2021/2022/6 安全识别当前项目的渲染管线类型 (Built-in / URP / HDRP)
+        /// </summary>
+        public static string DetectRenderPipelineName()
+        {
+#if UNITY_6000_0_OR_NEWER
+            RenderPipelineAsset rp = GraphicsSettings.defaultRenderPipeline;
+#else
+            RenderPipelineAsset rp = GraphicsSettings.renderPipelineAsset;
+#endif
+            if (rp == null) return "Built-in RP";
+            string typeName = rp.GetType().FullName ?? rp.GetType().Name;
+            if (typeName.Contains("Universal")) return "URP (Universal Render Pipeline)";
+            if (typeName.Contains("HighDefinition") || typeName.Contains("HD")) return "HDRP (High Definition Render Pipeline)";
+            return $"Custom SRP ({rp.GetType().Name})";
+        }
+
+        [MenuItem("Tools/Blender Workflow/Diagnose Environment & Pipeline")]
+        public static void DiagnoseEnvironment()
+        {
+            string rp = DetectRenderPipelineName();
+            bool hasModels = AssetDatabase.IsValidFolder("Assets/Art/Models");
+            int modelCount = hasModels ? AssetDatabase.FindAssets("t:Model", new[] { "Assets/Art/Models" }).Length : 0;
+            bool hasPrefabs = AssetDatabase.IsValidFolder("Assets/Prefabs/Generated");
+            int prefabCount = hasPrefabs ? AssetDatabase.FindAssets("t:Prefab", new[] { "Assets/Prefabs/Generated" }).Length : 0;
+
+            Debug.Log(
+                $"[BlenderWorkflow] 环境诊断:\n" +
+                $"  - Unity 版本   : {Application.unityVersion}\n" +
+                $"  - 渲染管线     : {rp}\n" +
+                $"  - 已托管模型数 : {modelCount} ({ModelsRoot})\n" +
+                $"  - 已生成Prefab : {prefabCount} ({PrefabsRoot})"
+            );
+        }
+
         [MenuItem("Tools/Blender Workflow/Rebuild Prefabs From Models")]
         public static void RebuildAllPrefabs()
         {
             if (!AssetDatabase.IsValidFolder("Assets/Art/Models"))
             {
-                Debug.LogWarning("[BlenderWorkflow] 未找到目录 Assets/Art/Models");
+                Debug.LogWarning("[BlenderWorkflow] 未找到目录 Assets/Art/Models，请先通过 Blender 工作流导出模型。");
                 return;
             }
 
@@ -97,7 +131,6 @@ namespace BlenderWorkflow
                 GameObject instance = (GameObject)PrefabUtility.InstantiatePrefab(modelAsset);
                 try
                 {
-                    // 为静态场景或家具根物体提供统一的盒碰撞兜底（仅当内部无任何碰撞体且非建筑细分层时）
                     if (instance.GetComponentsInChildren<Collider>(true).Length == 0)
                     {
                         foreach (var mf in instance.GetComponentsInChildren<MeshFilter>(true))
@@ -120,7 +153,7 @@ namespace BlenderWorkflow
 
             AssetDatabase.SaveAssets();
             AssetDatabase.Refresh();
-            Debug.Log($"[BlenderWorkflow] 已成功生成/更新 {count} 个 Prefab -> {PrefabsRoot}");
+            Debug.Log($"[BlenderWorkflow] ({DetectRenderPipelineName()}) 已成功生成/更新 {count} 个 Prefab -> {PrefabsRoot}");
         }
 
         private static void EnsureFolder(string fullPath)

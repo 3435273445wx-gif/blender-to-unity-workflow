@@ -169,12 +169,14 @@ def create_tube(name, p1, p2, radius, col, mat=None, vertices=20):
 # ==============================================================================
 
 def _new_principled(name):
-    """新建材质并返回 (mat, nodes, links, bsdf)"""
+    """新建材质并返回 (mat, nodes, links, bsdf)，兼容 Blender 3.6/4.x/5.x 与中英文界面"""
     mat = bpy.data.materials.new(name=name)
+    if bpy.app.version < (5, 0, 0):
+        mat.use_nodes = True
     nt = mat.node_tree
     nodes = nt.nodes
     links = nt.links
-    bsdf = nodes.get("Principled BSDF")
+    bsdf = next((n for n in nodes if n.type == 'BSDF_PRINCIPLED'), None)
     if bsdf is None:
         nodes.clear()
         out = nodes.new("ShaderNodeOutputMaterial")
@@ -183,11 +185,24 @@ def _new_principled(name):
     return mat, nodes, links, bsdf
 
 
+# Blender 4.0+/5.x 与 Blender 3.6 之间的 Principled BSDF 端口名称兼容映射
+_BSDF_INPUT_ALIASES = {
+    "Coat Weight": ("Coat Weight", "Clearcoat"),
+    "Transmission Weight": ("Transmission Weight", "Transmission"),
+    "Subsurface Weight": ("Subsurface Weight", "Subsurface"),
+    "Sheen Weight": ("Sheen Weight", "Sheen"),
+    "Emission Color": ("Emission Color", "Emission"),
+}
+
+
 def set_input(node, name, value):
-    """安全设置节点输入端口值"""
-    inp = node.inputs.get(name)
-    if inp is not None:
-        inp.default_value = value
+    """安全设置节点输入端口值，自动兼容 Blender 3.6 与 4.x/5.x 端口重命名"""
+    candidates = _BSDF_INPUT_ALIASES.get(name, (name,))
+    for cname in candidates:
+        inp = node.inputs.get(cname)
+        if inp is not None:
+            inp.default_value = value
+            return
 
 
 def make_simple_mat(name, color, roughness=0.45, metallic=0.0, coat=0.0,
@@ -1294,11 +1309,13 @@ def aim_object_at(obj, target_pt):
 def build_lighting_and_cameras(desk_bulb_pos, desk_shade_dir, mushroom_pos, floor_lamp_pos):
     col = get_or_create_collection("08_Lighting_And_Cameras")
 
-    # 11.1 深暮夜蓝世界背景（低环境光，凸显室内层次丰富的暖金灯光）
+    # 11.1 深暮夜蓝世界背景（兼容 Blender 3.6/4.x/5.x）
     world = bpy.data.worlds.new("CozyStudio_World")
     bpy.context.scene.world = world
+    if bpy.app.version < (5, 0, 0):
+        world.use_nodes = True
     w_nodes = world.node_tree.nodes
-    bg = w_nodes.get("Background")
+    bg = next((n for n in w_nodes if n.type == 'BACKGROUND'), None)
     if bg:
         bg.inputs["Color"].default_value = (0.028, 0.036, 0.058, 1.0)
         bg.inputs["Strength"].default_value = 0.22
@@ -1405,47 +1422,54 @@ def build_lighting_and_cameras(desk_bulb_pos, desk_shade_dir, mushroom_pos, floo
 # ==============================================================================
 
 def configure_render():
+    """跨平台自动选择 Cycles 加速后端 (OPTIX/CUDA/METAL/HIP/ONEAPI/CPU) 与色彩管理 (AgX/Filmic)"""
     scene = bpy.context.scene
     scene.render.engine = 'CYCLES'
 
-    # 启用 RTX 5060 OPTIX GPU 硬件加速
+    selected_backend = 'CPU'
     try:
         prefs = bpy.context.preferences.addons['cycles'].preferences
-        prefs.compute_device_type = 'OPTIX'
-        prefs.get_devices()
-        gpu_enabled = False
-        for d in prefs.devices:
-            if d.type == 'OPTIX':
-                d.use = True
-                gpu_enabled = True
-            else:
-                d.use = False
-        scene.cycles.device = 'GPU' if gpu_enabled else 'CPU'
-        print("CYCLES_DEVICE:", scene.cycles.device)
+        for backend in ('OPTIX', 'CUDA', 'METAL', 'HIP', 'ONEAPI'):
+            try:
+                prefs.compute_device_type = backend
+                prefs.get_devices()
+                gpu_devs = [d for d in prefs.devices if d.type == backend]
+                if gpu_devs:
+                    for d in prefs.devices:
+                        d.use = (d.type == backend)
+                    selected_backend = backend
+                    break
+            except Exception:
+                continue
+        scene.cycles.device = 'GPU' if selected_backend != 'CPU' else 'CPU'
+        print(f"CYCLES_DEVICE: {scene.cycles.device} ({selected_backend})")
     except Exception as e:
         print("GPU setup fallback to CPU:", e)
         scene.cycles.device = 'CPU'
 
-    # 高质量去噪与采样设置
-    scene.cycles.samples = 160
+    # 高质量去噪与采样设置（CPU 模式自动适度降低采样兼顾速度）
+    scene.cycles.samples = 160 if selected_backend != 'CPU' else 64
     scene.cycles.use_adaptive_sampling = True
     scene.cycles.adaptive_threshold = 0.015
     scene.cycles.use_denoising = True
-    try:
-        scene.cycles.denoiser = 'OPTIX'
-    except Exception:
-        pass
+    if selected_backend == 'OPTIX':
+        try:
+            scene.cycles.denoiser = 'OPTIX'
+        except Exception:
+            pass
     scene.cycles.max_bounces = 8
     scene.cycles.diffuse_bounces = 4
     scene.cycles.glossy_bounces = 4
     scene.cycles.transmission_bounces = 6
 
-    # 色彩管理：使用 AgX 柔和保留高光暖色层次
-    try:
-        scene.view_settings.view_transform = 'AgX'
-        scene.view_settings.look = 'AgX - Medium High Contrast'
-    except Exception:
-        pass
+    # 色彩管理：Blender 4.0+/5.x 优先 AgX，Blender 3.6 自动平滑回落 Filmic
+    for vt, look in (("AgX", "AgX - Medium High Contrast"), ("Filmic", "Medium High Contrast")):
+        try:
+            scene.view_settings.view_transform = vt
+            scene.view_settings.look = look
+            break
+        except Exception:
+            continue
     scene.view_settings.exposure = 0.25
 
     scene.render.image_settings.file_format = 'PNG'

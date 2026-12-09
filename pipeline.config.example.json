@@ -1,0 +1,15 @@
+{
+  "blender_exe": "",
+  "unity_exe": "",
+  "blend_file": "./examples/isometric_study_room/output/isometric_study_room.blend",
+  "output_dir": "./examples/isometric_study_room/unity_export",
+  "mode": "collections",
+  "export_format": "fbx",
+  "asset_name": "",
+  "preview": false,
+  "tri_budget": 25000,
+  "skip_collections": "08_Lighting_And_Cameras,Lighting,Cameras",
+  "unity_project": "",
+  "install_unity_tools": false,
+  "run_unity_batch": false
+}
